@@ -1,4 +1,3 @@
-
 terraform {
   required_providers {
     azurerm = {
@@ -6,13 +5,15 @@ terraform {
       version = "~> 4.0"
     }
   }
+
+  backend "azurerm" {
+    resource_group_name  = "YOUR_STORAGE_RESOURCE_GROUP_NAME"
+    storage_account_name = "terraformcodeops"
+    container_name       = "tfstatefile"
+    key                  = "terraform.tfstate"
+  }
 }
 
 provider "azurerm" {
   features {}
-}
-
-resource "azurerm_resource_group" "example" {
-  name     = "rg-terraform-demo"
-  location = "Central India"
 }
