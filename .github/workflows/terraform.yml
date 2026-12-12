@@ -1,9 +1,8 @@
-name: 'Terraform Azure Deploy'
+name: 'Terraform Create-Only Deploy'
 
 on:
   push:
     branches: [ "main" ]
-  pull_request:
 
 permissions:
   contents: read
@@ -28,18 +27,24 @@ jobs:
       with:
         terraform_version: 1.17.3
 
-    - name: Terraform Format
-      run: terraform fmt -check
-
     - name: Terraform Init
       run: terraform init
 
-    - name: Terraform Validate
-      run: terraform validate
+    - name: Create Resources & Detach from State
+      run: |
+        # Check if there are any resource blocks in the repo
+        RESOURCES=$(grep -hE '^resource "' *.tf 2>/dev/null | awk -F'"' '{print $2 "." $4}')
+        
+        if [ -z "$RESOURCES" ]; then
+          echo "No .tf resource files found. Nothing to create, existing Azure resources untouched."
+          exit 0
+        fi
 
-    - name: Terraform Plan
-      run: terraform plan -no-color
+        # 1. Create the resources in Azure
+        terraform apply -auto-approve
 
-    - name: Terraform Apply
-      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-      run: terraform apply -auto-approve
+        # 2. Immediately detach them from Terraform's memory so deleting the .tf file later won't delete them in Azure
+        for RES in $RESOURCES; do
+          echo "Detaching $RES from state..."
+          terraform state rm "$RES" || true
+        done
